@@ -6,6 +6,38 @@ const supabaseKey = 'sb_publishable_gJMK-5MzUUHEsO4EQ2327w_TM5UZRhh'; // Public 
 let _supabase;
 let currentQuizData = []; // متغير لتخزين أسئلة الفصل الحالي
 
+let currentChapter = null; // رقم الفصل المفتوح حالياً (null في الاختبار الشامل)
+
+// هوية الطالب: تُسجَّل مرة عند الدخول وتُحفظ في المتصفح
+function getStudentId() {
+    try { return localStorage.getItem('ektesad_student_id'); } catch (e) { return null; }
+}
+function setStudentId(id) {
+    try { localStorage.setItem('ektesad_student_id', id); } catch (e) { console.error('storage', e); }
+}
+function normalizePhone(v) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    return String(v || '').replace(/[٠-٩]/g, d => ar.indexOf(d)).replace(/[\s\-()]/g, '');
+}
+function ensureClient() {
+    if (!_supabase && typeof supabase !== 'undefined') {
+        try { _supabase = supabase.createClient(supabaseUrl, supabaseKey); } catch (e) { console.error('supabase', e); }
+    }
+    return _supabase;
+}
+function recordProgress(num) {
+    const sid = getStudentId();
+    if (!sid || !ensureClient()) return;
+    _supabase.rpc('record_chapter', { p_student: sid, p_chapter: num })
+        .then(() => {}, e => console.error('record_chapter', e));
+}
+function recordQuizResult(score, total) {
+    const sid = getStudentId();
+    if (!sid || !ensureClient()) return;
+    _supabase.rpc('record_quiz', { p_student: sid, p_chapter: currentChapter, p_score: score, p_total: total })
+        .then(() => {}, e => console.error('record_quiz', e));
+}
+
 let currentCelebrationInterval = null; // لتخزين مؤقت setInterval للاحتفال
 let currentCelebrationTimeout = null; // لتخزين مؤقت setTimeout لإيقاف الاحتفال
 let currentResultAudio = null; // متغير لتخزين الصوت الحالي ومنع التداخل (الصدا)
@@ -118,13 +150,40 @@ function createStars() {
 // حذفنا المصفوفات الضخمة وسنعتمد على الجلب من سوبابيز
 
 //  3. دالة الدخول
-function enter() {
+async function enter() {
     const ov = document.getElementById('login-overlay');
-    if (ov.style.display === 'none') return; // منع تكرار الضغط
+    if (!ov || ov.style.display === 'none') return; // منع تكرار الضغط
+
+    const nameInput = document.getElementById('name');
+    const phoneInput = document.getElementById('phone');
+    const errBox = document.getElementById('login-error');
+    const name = ((nameInput && nameInput.value) || '').trim();
+    const phone = normalizePhone(phoneInput && phoneInput.value);
+    const fail = (msg, el) => {
+        if (errBox) { errBox.innerText = msg; errBox.style.display = 'block'; }
+        if (el) el.focus();
+    };
+
+    if (name.length < 3) { fail('اكتبي اسمك الثلاثي من فضلك', nameInput); return; }
+    if (!/^01[0125][0-9]{8}$/.test(phone)) {
+        fail('رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015', phoneInput);
+        return;
+    }
+    if (errBox) errBox.style.display = 'none';
+
+    // حفظ الطالب (أو تحديث آخر ظهور لو دخل قبل كده)
+    try {
+        if (ensureClient()) {
+            const { data, error } = await _supabase.rpc('register_student', { p_name: name, p_phone: phone });
+            if (!error && data) setStudentId(data);
+            else if (error) console.error('register_student', error);
+        }
+    } catch (e) { console.error('register_student', e); }
 
     ov.style.transform = 'scale(0) rotate(720deg)';
     ov.style.opacity = '0';
-    document.getElementById('whatsapp-btn').style.display = 'block';
+    const wa = document.getElementById('whatsapp-btn');
+    if (wa) wa.style.display = 'block';
     setTimeout(() => {
         ov.style.display = 'none';
         changeCh(1, document.querySelector('.ch-btn'));
@@ -135,6 +194,7 @@ function enter() {
 async function changeCh(num, btn) {
     document.querySelectorAll('.ch-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    currentChapter = num;
     document.getElementById('ch-title').innerText = "محتوى الفصل " + num;
 
     // إظهار أزرار الشرح والعملي والاختبار عند العودة للفصول العادية
@@ -170,6 +230,9 @@ async function changeCh(num, btn) {
     }
 
     document.getElementById('footer-text').innerText = data.footer;
+
+    // تسجيل أن الطالب فتح هذا الفصل
+    recordProgress(num);
 
     // تحديث الشرح: يدعم الآن أجزاء رئيسية وكل جزء رئيسي يمكن أن يحتوي على أجزاء فرعية ونقاط وفقرات
     document.getElementById('ch-content-area').innerHTML = (data.study || []).map(s => `
@@ -209,6 +272,7 @@ async function showFinalTest(btn) {
     // Set active button
     document.querySelectorAll('.ch-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    currentChapter = null; // الاختبار الشامل
 
     // جلب بيانات الاختبار النهائي من جدول خاص أو تصفية معينة
     const { data, error } = await _supabase
@@ -342,6 +406,9 @@ function checkAnswers() {
     scoreDisplay.innerHTML = `نتيجتك: ${score} من ${cards.length} <span style="font-size:24px; line-height:1; display:inline-block; vertical-align:middle;">${iconsSVG.trophy}</span>`;
     scoreDisplay.style.display = "block";
     scoreDisplay.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    // تسجيل نتيجة الاختبار للطالب
+    recordQuizResult(score, cards.length);
 
     const gift = document.getElementById('gift-box');
     gift.style.display = "block";
