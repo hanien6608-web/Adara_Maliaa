@@ -1,7 +1,7 @@
 // 1. نظام النجوم والتحميل الأولي
 // هذه القيم ستأخذينها من Settings -> API بعد إنشاء المشروع
 const supabaseUrl = 'https://ouwnhwqjtdrhtnajkmoo.supabase.co'; // رابط مشروعك في سوبابيز
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91d25od3FqdGRyaHRuYWprbW9vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3ODg3MDA4MSwiZXhwIjoyMDk0NDQ2MDgxfQ.053wg2pOwGjAQLUEGNjzypv9ifbE_cP1q05P4Z1ECmg'; // مفتاح الـ Anon Key لمشروعك
+const supabaseKey = ''; // مفتاح الـ Anon Key لمشروعك
 
 let _supabase;
 let currentQuizData = []; // متغير لتخزين أسئلة الفصل الحالي
