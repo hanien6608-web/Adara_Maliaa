@@ -22,14 +22,17 @@
 <body>
     <div id="stars" class="stars-container"></div>
     <!--  دا اي دي ب اسم ستار بنعمله استدعاء ف الجافا عشان يحط نجوم ف الخلفيه و الكونتينر عشان تبقى النجوم بطول الشاشه   --> 
-    <div id="login-overlay" onclick="enter()">
+    <div id="login-overlay">
         <!-- الصفحه الاولى بتاعت تسجيل الدخول بنديها اي دي عشان نعرف نخفيها لما نسجل -->
         <div class="overlay-identity">
             <h1 class="platform-title">اقتصاد كلي</h1>
         </div>
         <div class="login-form-container">
             <!-- الكارت بتاع تسجيل الدخول بندية اي دي عشان نخليه ب استايل معين  -->
-            
+            <h2 class="welcome-title">🎀 يا هلا 🎀</h2>
+            <input type="text" id="name" placeholder="الاسم الثلاثي" autocomplete="name">
+            <input type="tel" id="phone" placeholder="رقم الموبايل المصري" maxlength="11" inputmode="numeric">
+            <button type="button" onclick="enter()" class="magic-enter-btn">تسجيل الدخول ✨</button>
         </div>
     </div>
 
@@ -73,9 +76,9 @@
         <!-- كلاس بيلم محتويات الفصل  -->
         <button class="main-btn" onclick="show('study')">📖 الشرح</button>
         <!-- زر شرح واخد كلاس عشان التنسيق و الالوان ولما ندوس الجافا تلعب-->
-        <button class="main-btn" onclick="show('practical')" style="background:var(--primary)">🧪 العملي</button>
+        <button class="main-btn" onclick="show('practical')" style="background:var(--secondary); color:var(--text)">🧪 العملي</button>
         <!-- زر عملي واخد كلاس عشان التنيسق والالوان ولما ندوس الجافا تلعب وباك جراوند ل لون مميز-->
-        <button class="main-btn" onclick="show('quiz')"style="background:var(--check-btn-bg)">📝 الاختبار </button>
+        <button class="main-btn" onclick="show('quiz')" style="background:var(--check-btn-bg); color:var(--check-btn-text)">📝 الاختبار </button>
         <!-- زر اختبار واخد كلاس عشان التنسيق والالوان ولما ندوس الجافا تلعب وباك جراوند ل لون مميز  -->
     </div>
     <div id="study-sec" class="content-sec" style="padding: 30px;">
