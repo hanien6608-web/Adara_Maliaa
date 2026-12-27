@@ -510,3 +510,13 @@ html { scroll-padding-bottom: 220px; }
     .chapter-audio, .chapter-video { margin-bottom: 18px; }
     #quiz-questions-area { padding-bottom: 20px; }
 }
+
+/* صفحة العملي: أمثلة محلولة بنفس ألوان المنصة */
+.practical-item.example-item { border-style: solid; border-width: 1px; border-right: 6px solid var(--secondary); border-radius: 22px; gap: 10px; }
+.example-head { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 1.02em; }
+.example-page { font-size: 0.78em; font-weight: 800; color: var(--secondary); white-space: nowrap; }
+.example-problem { background: rgba(184, 134, 63, 0.10); border-radius: 14px; padding: 10px 12px; line-height: 1.8; }
+.example-steps { margin: 0; padding-right: 20px; line-height: 2; }
+.example-steps li { margin-bottom: 6px; }
+.example-answer { font-weight: 800; color: var(--primary); }
+.practical-video { margin-bottom: 18px; }
