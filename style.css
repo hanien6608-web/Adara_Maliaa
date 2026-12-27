@@ -497,3 +497,7 @@ html, body { overflow-x: clip; }
     box-shadow: 0 2px 8px var(--shadow);
 }
 .chapter-video .video-expand:hover { filter: brightness(1.05); }
+
+/* الاحتفال يبقى كما هو، لكنه يمرّ خلف الكروت والنصوص فلا يغطي أي سؤال */
+.celebration { z-index: 1; }
+.content-sec, .quiz-card, .accordion, .chapter-audio, .main-tabs, .footer { position: relative; z-index: 2; }
