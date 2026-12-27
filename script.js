@@ -360,7 +360,6 @@ async function changeCh(num, btn) {
     isFinalExam = false;
     currentExam = data.exam || null;
     currentQuizData = data.quiz || []; // أسئلة quiz القديمة احتياطي لنمط الاختيار من متعدد
-    renderChapterAudio(num);
     renderChapterVideo(num);
     resetQuizArea();
     renderModeChooser();
@@ -699,65 +698,39 @@ function chapterHeading(data, num) {
     return t || ('الفصل ' + num);
 }
 
-// ---------- 1) مشغل الشرح الصوتي أعلى الفصل ----------
-function chapterAudioPath(num) {
-    return 'audio/chapter-' + num + '.mp3';
-}
-
-function renderChapterAudio(num) {
-    const box = document.getElementById('chapter-audio');
-    if (!box) return;
-    box.innerHTML = `
-        <div class="chapter-audio">
-            <div class="audio-head">
-                <span>🎧 شرح الفصل ${num} صوتي</span>
-                <span class="audio-badge">اسمعي واقرأي</span>
-            </div>
-            <audio id="chapter-audio-player" controls preload="metadata" src="${chapterAudioPath(num)}"></audio>
-            <div class="audio-missing" id="chapter-audio-note" style="display:none;">التسجيل الصوتي للفصل ده لسه ما اترفعش — هيتضاف قريب إن شاء الله.</div>
-        </div>`;
-    const player = document.getElementById('chapter-audio-player');
-    if (player) {
-        // لو الصوت موجود، مش بنعرض سطر «لسه ما ذاكرتهمش»
-        player.addEventListener('loadedmetadata', function () {
-            const empty = document.getElementById('empty-chapter-note');
-            if (empty) empty.style.display = 'none';
-        });
-        player.addEventListener('error', function () {
-            player.style.display = 'none';
-            const note = document.getElementById('chapter-audio-note');
-            if (note) note.style.display = 'block';
-        });
-    }
-}
-
-// ---------- 1ب) مشغل شرح الفيديو أسفل الصوت (يظهر لو الملف موجود) ----------
+// ---------- 1) شرح الفيديو أعلى الفصل (بطاقة صغيرة تتكبّر بالضغط) ----------
 function chapterVideoPath(num) {
     return 'video/chapter-' + num + '.mp4';
 }
 
 function renderChapterVideo(num) {
-    const audioBox = document.getElementById('chapter-audio');
-    if (!audioBox || !audioBox.parentNode) return;
-    let box = document.getElementById('chapter-video');
-    if (!box) {
-        box = document.createElement('div');
-        box.id = 'chapter-video';
-        audioBox.parentNode.insertBefore(box, audioBox.nextSibling);
-    }
-    box.innerHTML = `
-        <div class="chapter-video" id="chapter-video-wrap" style="display:none;">
+    const host = document.getElementById('chapter-audio');
+    if (!host) return;
+    host.innerHTML = `
+        <div class="chapter-audio chapter-video" id="chapter-video-wrap" style="display:none;">
             <div class="audio-head">
                 <span>🎬 شرح الفصل ${num} بالفيديو</span>
                 <span class="audio-badge">شاهدي واقرأي</span>
             </div>
-            <video id="chapter-video-player" controls preload="metadata" playsinline src="${chapterVideoPath(num)}"></video>
+            <div class="video-box" id="video-box">
+                <video id="chapter-video-player" controls preload="metadata" playsinline src="${chapterVideoPath(num)}"></video>
+                <button type="button" class="video-expand" id="video-expand-btn" onclick="toggleChapterVideo()">⤢ تكبير</button>
+            </div>
         </div>`;
     const player = document.getElementById('chapter-video-player');
     const wrap = document.getElementById('chapter-video-wrap');
     if (!player || !wrap) return;
     player.addEventListener('loadedmetadata', function () { wrap.style.display = 'block'; });
     player.addEventListener('error', function () { wrap.style.display = 'none'; });
+}
+
+// التكبير والتصغير: كل المقاسات في CSS تحت .chapter-video / .chapter-video.expanded
+function toggleChapterVideo() {
+    const wrap = document.getElementById('chapter-video-wrap');
+    const btn = document.getElementById('video-expand-btn');
+    if (!wrap) return;
+    const big = wrap.classList.toggle('expanded');
+    if (btn) btn.innerText = big ? '⤡ تصغير' : '⤢ تكبير';
 }
 
 // ---------- 2) تجهيز الأنماط الثلاثة ----------
