@@ -361,6 +361,7 @@ async function changeCh(num, btn) {
     currentExam = data.exam || null;
     currentQuizData = data.quiz || []; // أسئلة quiz القديمة احتياطي لنمط الاختيار من متعدد
     renderChapterAudio(num);
+    renderChapterVideo(num);
     resetQuizArea();
     renderModeChooser();
 
@@ -728,6 +729,35 @@ function renderChapterAudio(num) {
             if (note) note.style.display = 'block';
         });
     }
+}
+
+// ---------- 1ب) مشغل شرح الفيديو أسفل الصوت (يظهر لو الملف موجود) ----------
+function chapterVideoPath(num) {
+    return 'video/chapter-' + num + '.mp4';
+}
+
+function renderChapterVideo(num) {
+    const audioBox = document.getElementById('chapter-audio');
+    if (!audioBox || !audioBox.parentNode) return;
+    let box = document.getElementById('chapter-video');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'chapter-video';
+        audioBox.parentNode.insertBefore(box, audioBox.nextSibling);
+    }
+    box.innerHTML = `
+        <div class="chapter-video" id="chapter-video-wrap" style="display:none;">
+            <div class="audio-head">
+                <span>🎬 شرح الفصل ${num} بالفيديو</span>
+                <span class="audio-badge">شاهدي واقرأي</span>
+            </div>
+            <video id="chapter-video-player" controls preload="metadata" playsinline src="${chapterVideoPath(num)}"></video>
+        </div>`;
+    const player = document.getElementById('chapter-video-player');
+    const wrap = document.getElementById('chapter-video-wrap');
+    if (!player || !wrap) return;
+    player.addEventListener('loadedmetadata', function () { wrap.style.display = 'block'; });
+    player.addEventListener('error', function () { wrap.style.display = 'none'; });
 }
 
 // ---------- 2) تجهيز الأنماط الثلاثة ----------
