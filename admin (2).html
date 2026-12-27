@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة المتابعة · اقتصاد كلي</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+    :root {
+        --primary: #c04824; --primary-dark: #9a3818; --secondary: #b8863f;
+        --gold-soft: #e0b877; --bg: #f7f1e6; --card: #fffaf1; --text: #33322b;
+        --input-bg: #fffdf8; --line: rgba(192, 72, 36, 0.28); --shadow: rgba(51, 50, 43, 0.14);
+        --muted: rgba(51, 50, 43, 0.62);
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* شاشة الدخول */
+    #login-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px 16px; }
+    .brand-title { margin: 0; font-size: clamp(24px, 6vw, 32px); font-weight: 800; color: var(--text); }
+    .brand-sub { margin: -8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .login-card { width: min(88vw, 360px); background: var(--card); border: 2px solid var(--primary); border-radius: 22px; padding: 22px 20px 24px; box-shadow: 0 14px 30px var(--shadow); text-align: center; }
+    .login-card h2 { margin: 0 0 6px; font-size: 17px; color: var(--primary); }
+    input[type="email"], input[type="password"], input[type="search"] { width: 100%; padding: 11px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--input-bg); color: var(--text); font-weight: 700; outline: none; margin-top: 10px; font-size: 14px; text-align: center; }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(192, 72, 36, 0.16); }
+    .btn-main { width: 100%; padding: 12px; border-radius: 14px; border: none; color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 16px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); box-shadow: 0 6px 16px rgba(192, 72, 36, 0.32); }
+    .btn-main:disabled { opacity: 0.6; cursor: default; }
+    .err { display: none; margin-top: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(192, 72, 36, 0.10); border: 1px solid rgba(192, 72, 36, 0.35); color: #8a2a12; font-size: 12.5px; font-weight: 700; line-height: 1.5; }
+
+    /* اللوحة */
+    #board { display: none; padding: 18px 14px 60px; max-width: 1000px; margin: 0 auto; }
+    .board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+    .board-head h1 { margin: 0; font-size: clamp(19px, 4vw, 24px); font-weight: 800; }
+    .who { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .btn-ghost { border: 1.5px solid var(--primary); background: transparent; color: var(--primary); font-weight: 800; font-size: 13px; padding: 7px 14px; border-radius: 12px; cursor: pointer; }
+    .stats { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
+    .stat { flex: 1 1 120px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+    .stat b { display: block; font-size: 20px; color: var(--primary); line-height: 1.2; }
+    .stat span { font-size: 12px; color: var(--muted); font-weight: 700; }
+    h2.section { font-size: 15px; margin: 22px 0 8px; color: var(--text); }
+    .table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { padding: 9px 8px; text-align: right; font-size: 12.5px; border-bottom: 1px solid var(--line); word-break: break-word; vertical-align: top; }
+    th { background: rgba(192, 72, 36, 0.08); font-size: 12px; font-weight: 800; }
+    tr:last-child td { border-bottom: none; }
+    .num { font-family: 'Cairo', sans-serif; direction: ltr; unicode-bidi: embed; }
+    .muted { color: var(--muted); font-weight: 600; }
+    .empty { padding: 18px; text-align: center; color: var(--muted); font-weight: 700; font-size: 13px; }
+    .tag { display: inline-block; background: rgba(184, 134, 63, 0.18); border: 1px solid var(--secondary); color: #6b4a17; border-radius: 8px; padding: 1px 7px; font-size: 11.5px; font-weight: 800; margin: 1px 2px; }
+    .search { margin-bottom: 8px; }
+    @media (max-width: 560px) {
+        th, td { padding: 8px 4px; font-size: 11.5px; }
+        .col-last { display: none; }
+        th:nth-child(1) { width: 30% !important; }
+        th:nth-child(2) { width: 24% !important; }
+        th:nth-child(3) { width: 28% !important; }
+        th:nth-child(4) { width: 18% !important; }
+        th { font-size: 11px; }
+    }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+    <h1 class="brand-title">اقتصاد كلي</h1>
+    <p class="brand-sub">لوحة متابعة الطلاب</p>
+    <div class="login-card">
+        <h2>دخول المسؤول</h2>
+        <form id="login-form">
+            <input type="email" id="email" placeholder="البريد الإلكتروني" autocomplete="username" required>
+            <input type="password" id="password" placeholder="كلمة السر" autocomplete="current-password" required>
+            <button type="submit" class="btn-main" id="login-btn">دخول</button>
+        </form>
+        <div class="err" id="login-err"></div>
+    </div>
+</div>
+
+<div id="board">
+    <div class="board-head">
+        <div>
+            <h1>لوحة متابعة الطلاب</h1>
+            <div class="who" id="who"></div>
+        </div>
+        <button class="btn-ghost" id="signout">خروج</button>
+    </div>
+
+    <div class="stats">
+        <div class="stat"><b id="stat-students">0</b><span>طالب مسجّل</span></div>
+        <div class="stat"><b id="stat-quizzes">0</b><span>اختبار مسلَّم</span></div>
+        <div class="stat"><b id="stat-avg">—</b><span>متوسط الدرجات</span></div>
+        <div class="stat"><b id="stat-chapters">0</b><span>فصل مفتوح</span></div>
+        <div class="stat"><b id="stat-essays">0</b><span>محاولة مقالي</span></div>
+        <div class="stat"><b id="stat-reads">0</b><span>جزء اتقرأ</span></div>
+    </div>
+
+    <h2 class="section">الطلاب</h2>
+    <input type="search" id="search" class="search" placeholder="ابحث بالاسم أو رقم الموبايل">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:26%">الاسم</th>
+                    <th style="width:20%">الموبايل</th>
+                    <th style="width:28%">الفصول المفتوحة</th>
+                    <th style="width:14%">اختبارات</th>
+                    <th style="width:12%" class="col-last">آخر ظهور</th>
+                </tr>
+            </thead>
+            <tbody id="students-body">
+                <tr><td colspan="5" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="section">نتائج الاختبارات</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:32%">الاسم</th>
+                    <th style="width:30%">الاختبار</th>
+                    <th style="width:20%">الدرجة</th>
+                    <th style="width:18%">التاريخ</th>
+                </tr>
+            </thead>
+            <tbody id="results-body">
+                <tr><td colspan="4" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="section">محاولات الأسئلة المقالية</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:24%">الاسم</th>
+                    <th style="width:14%">الفصل</th>
+                    <th style="width:36%">السؤال</th>
+                    <th style="width:12%">التطابق</th>
+                    <th style="width:14%" class="col-last">التاريخ</th>
+                </tr>
+            </thead>
+            <tbody id="essays-body">
+                <tr><td colspan="5" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="section">القراءة · الأجزاء اللي اتقرأت</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:30%">الاسم</th>
+                    <th style="width:16%">الفصل</th>
+                    <th style="width:22%">أجزاء اتقرأت</th>
+                    <th style="width:32%" class="col-last">آخر تحديث</th>
+                </tr>
+            </thead>
+            <tbody id="reads-body">
+                <tr><td colspan="4" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const supabaseUrl = 'https://ouwnhwqjtdrhtnajkmoo.supabase.co';
+const supabaseKey = 'sb_publishable_gJMK-5MzUUHEsO4EQ2327w_TM5UZRhh';
+const sb = supabase.createClient(supabaseUrl, supabaseKey);
+
+const $ = (id) => document.getElementById(id);
+let allStudents = [], allProgress = [], allResults = [], allEssays = [], allReads = [];
+
+function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) + ' · ' +
+           d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+}
+function chapterLabel(n) { return n === null || n === undefined ? 'الاختبار الشامل' : 'اختبار الفصل ' + n; }
+
+async function loadData() {
+    const [students, progress, results, essays, reads] = await Promise.all([
+        sb.from('students').select('id, full_name, phone, last_seen').order('last_seen', { ascending: false }),
+        sb.from('progress').select('student_id, chapter_number, last_opened_at'),
+        sb.from('quiz_results').select('student_id, chapter_number, score, total, created_at').order('created_at', { ascending: false }),
+        sb.from('essay_attempts').select('student_id, chapter_number, question, match_percent, created_at').order('created_at', { ascending: false }).limit(300),
+        sb.from('read_ticks').select('student_id, chapter_number, item_key, created_at').order('created_at', { ascending: false }).limit(3000)
+    ]);
+    const err = students.error || progress.error || results.error;
+    if (err) { console.error(err); $('students-body').innerHTML = '<tr><td colspan="5" class="empty">تعذّر تحميل البيانات: ' + (err.message || '') + '</td></tr>'; return; }
+    if (essays.error) console.error('essay_attempts', essays.error);
+    if (reads.error) console.error('read_ticks', reads.error);
+    allStudents = students.data || [];
+    allProgress = progress.data || [];
+    allResults = results.data || [];
+    allEssays = essays.data || [];
+    allReads = reads.data || [];
+    render();
+}
+
+function render() {
+    const byStudent = {};
+    allProgress.forEach(p => { (byStudent[p.student_id] = byStudent[p.student_id] || []).push(p.chapter_number); });
+    const counts = {};
+    allResults.forEach(r => { counts[r.student_id] = (counts[r.student_id] || 0) + 1; });
+
+    $('stat-students').textContent = allStudents.length;
+    $('stat-quizzes').textContent = allResults.length;
+    $('stat-chapters').textContent = allProgress.length;
+    if (allResults.length) {
+        const pct = allResults.reduce((a, r) => a + (r.total ? r.score / r.total : 0), 0) / allResults.length * 100;
+        $('stat-avg').textContent = Math.round(pct) + '%';
+    } else {
+        $('stat-avg').textContent = '—';
+    }
+
+    const term = ($('search').value || '').trim();
+    const rows = allStudents.filter(s => !term || (s.full_name || '').includes(term) || (s.phone || '').includes(term));
+
+    $('students-body').innerHTML = rows.length ? rows.map(s => {
+        const chapters = (byStudent[s.id] || []).sort((a, b) => a - b);
+        return '<tr>' +
+            '<td>' + (s.full_name || '—') + '</td>' +
+            '<td class="num">' + (s.phone || '—') + '</td>' +
+            '<td>' + (chapters.length ? chapters.map(c => '<span class="tag">' + c + '</span>').join('') : '<span class="muted">لا يوجد بعد</span>') + '</td>' +
+            '<td>' + (counts[s.id] ? '<span class="tag">' + counts[s.id] + '</span>' : '<span class="muted">—</span>') + '</td>' +
+            '<td class="muted col-last">' + fmtDate(s.last_seen) + '</td>' +
+        '</tr>';
+    }).join('') : '<tr><td colspan="5" class="empty">لا يوجد طلاب بعد</td></tr>';
+
+    const names = {};
+    allStudents.forEach(s => { names[s.id] = s.full_name; });
+    $('results-body').innerHTML = allResults.length ? allResults.map(r => '<tr>' +
+        '<td>' + (names[r.student_id] || '—') + '</td>' +
+        '<td>' + chapterLabel(r.chapter_number) + '</td>' +
+        '<td><b>' + r.score + '</b> من ' + r.total + '</td>' +
+        '<td class="muted">' + fmtDate(r.created_at) + '</td>' +
+    '</tr>').join('') : '<tr><td colspan="4" class="empty">لا توجد نتائج بعد</td></tr>';
+
+    // محاولات المقالي
+    $('stat-essays').textContent = allEssays.length;
+    $('essays-body').innerHTML = allEssays.length ? allEssays.map(e => '<tr>' +
+        '<td>' + (names[e.student_id] || '—') + '</td>' +
+        '<td>' + (e.chapter_number ? ('فصل ' + e.chapter_number) : '—') + '</td>' +
+        '<td>' + String(e.question || '—').slice(0, 120) + '</td>' +
+        '<td><b>' + (e.match_percent === null || e.match_percent === undefined ? '—' : e.match_percent + '%') + '</b></td>' +
+        '<td class="muted col-last">' + fmtDate(e.created_at) + '</td>' +
+    '</tr>').join('') : '<tr><td colspan="5" class="empty">لسه مفيش محاولات مقالية</td></tr>';
+
+    // الأجزاء اللي اتقرأت: مجموع لكل طالب في كل فصل
+    $('stat-reads').textContent = allReads.length;
+    const readAgg = {};
+    allReads.forEach(r => {
+        const k = r.student_id + '|' + r.chapter_number;
+        if (!readAgg[k]) readAgg[k] = { student_id: r.student_id, chapter_number: r.chapter_number, count: 0, last: r.created_at };
+        readAgg[k].count += 1;
+        if (!readAgg[k].last || r.created_at > readAgg[k].last) readAgg[k].last = r.created_at;
+    });
+    const readRows = Object.keys(readAgg).map(k => readAgg[k])
+        .sort((a, b) => (a.last < b.last ? 1 : -1));
+    $('reads-body').innerHTML = readRows.length ? readRows.map(r => '<tr>' +
+        '<td>' + (names[r.student_id] || '—') + '</td>' +
+        '<td>' + (r.chapter_number ? ('فصل ' + r.chapter_number) : '—') + '</td>' +
+        '<td><span class="tag">' + r.count + ' جزء</span></td>' +
+        '<td class="muted col-last">' + fmtDate(r.last) + '</td>' +
+    '</tr>').join('') : '<tr><td colspan="4" class="empty">لسه محدش علّم حاجة كمقروءة</td></tr>';
+}
+
+function showBoard(user) {
+    $('login-screen').style.display = 'none';
+    $('board').style.display = 'block';
+    $('who').textContent = user && user.email ? user.email : '';
+    loadData();
+}
+
+$('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('login-btn');
+    btn.disabled = true;
+    $('login-err').style.display = 'none';
+    const { data, error } = await sb.auth.signInWithPassword({
+        email: $('email').value.trim(),
+        password: $('password').value
+    });
+    btn.disabled = false;
+    if (error) {
+        $('login-err').textContent = 'البريد أو كلمة السر غير صحيحة';
+        $('login-err').style.display = 'block';
+        return;
+    }
+    showBoard(data.user);
+});
+
+$('signout').addEventListener('click', async () => {
+    await sb.auth.signOut();
+    $('board').style.display = 'none';
+    $('login-screen').style.display = 'flex';
+    $('password').value = '';
+});
+
+$('search').addEventListener('input', render);
+
+sb.auth.getSession().then(({ data }) => {
+    if (data && data.session && data.session.user) showBoard(data.session.user);
+});
+</script>
+</body>
+</html>

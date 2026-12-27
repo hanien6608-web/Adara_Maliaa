@@ -91,6 +91,118 @@ function renderStudyContent(blocks, level = 0) {
     }).join('');
 }
 
+// ---------- إبقاء الطالب مسجّل الدخول بعد إعادة تحميل الصفحة ----------
+function lastChapterNumber() {
+    try { return parseInt(localStorage.getItem('ektesad_last_chapter') || '1', 10) || 1; } catch (e) { return 1; }
+}
+function rememberChapter(num) {
+    try { localStorage.setItem('ektesad_last_chapter', String(num)); } catch (e) {}
+}
+function restoreStudentSession() {
+    const sid = getStudentId();
+    if (!sid) return false;
+    const ov = document.getElementById('login-overlay');
+    if (ov) ov.style.display = 'none';
+    const wa = document.getElementById('whatsapp-btn');
+    if (wa) wa.style.display = 'block';
+    const num = lastChapterNumber();
+    const btns = document.querySelectorAll('.ch-btn');
+    const btn = btns[num - 1] || btns[0];
+    if (btn) changeCh(num, btn);
+    return true;
+}
+
+// ---------- تعليم الأجزاء كمقروءة ----------
+let readSet = {};          // مفاتيح الأجزاء المقروءة في الفصل المفتوح
+let essayRecorded = {};    // منع تكرار تسجيل نفس السؤال المقالي
+
+function readKey(si, ii) { return 's' + (si + 1) + 'i' + (ii + 1); }
+
+function escapeAttr(text) {
+    return String(text || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderStudyItems(items, si) {
+    return items.map(function (it, ii) {
+        const key = readKey(si, ii);
+        return `
+        <div class="accordion nested" data-key="${key}">
+            <div class="acc-header" onclick="toggleAcc(this, event)">
+                <span class="acc-title">${it.title}</span>
+                <span class="acc-actions">
+                    <button type="button" class="read-tick" data-key="${key}" data-title="${escapeAttr(it.title)}" onclick="toggleRead(event, this)" title="علّمي إنك خلصتي الجزء ده">✓</button>
+                    <span class="arrow">▼</span>
+                </span>
+            </div>
+            <div class="acc-content">
+                <ul style="list-style: none; padding-right: 15px;">
+                    ${renderStudyContent((it.points || []).map(function (p) { return { type: 'point', text: p }; }), 1)}
+                </ul>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function loadReads(num) {
+    readSet = {};
+    applyReadUI();
+    const sid = getStudentId();
+    if (!sid || !ensureClient()) return;
+    _supabase.rpc('get_reads', { p_student: sid, p_chapter: num }).then(function (res) {
+        const arr = (res && res.data) || [];
+        readSet = {};
+        arr.forEach(function (k) { readSet[k] = true; });
+        applyReadUI();
+    }, function (e) { console.error('get_reads', e); });
+}
+
+function applyReadUI() {
+    document.querySelectorAll('.read-tick').forEach(function (b) {
+        b.classList.toggle('on', !!readSet[b.getAttribute('data-key')]);
+    });
+    updateSecCounts();
+}
+
+function updateSecCounts() {
+    document.querySelectorAll('#ch-content-area > .accordion').forEach(function (sec) {
+        const ticks = sec.querySelectorAll('.read-tick');
+        const done = sec.querySelectorAll('.read-tick.on').length;
+        const badge = sec.querySelector('.sec-count');
+        if (badge) badge.textContent = ticks.length ? done + '/' + ticks.length : '';
+    });
+}
+
+function toggleRead(ev, btn) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const key = btn.getAttribute('data-key');
+    const on = !readSet[key];
+    if (on) readSet[key] = true; else delete readSet[key];
+    btn.classList.toggle('on', on);
+    updateSecCounts();
+    const sid = getStudentId();
+    if (!sid || !ensureClient() || !currentChapter) return;
+    if (on) {
+        _supabase.rpc('record_read', { p_student: sid, p_chapter: currentChapter, p_key: key, p_title: btn.getAttribute('data-title') })
+            .then(function () {}, function (e) { console.error('record_read', e); });
+    } else {
+        _supabase.rpc('unrecord_read', { p_student: sid, p_chapter: currentChapter, p_key: key })
+            .then(function () {}, function (e) { console.error('unrecord_read', e); });
+    }
+}
+
+// ---------- تسجيل محاولات الأسئلة المقالية ----------
+function recordEssayResult(idx, question, answer, pct) {
+    const key = String(currentChapter) + '-' + idx;
+    if (essayRecorded[key]) return;
+    essayRecorded[key] = true;
+    const sid = getStudentId();
+    if (!sid || !ensureClient() || !currentChapter) return;
+    _supabase.rpc('record_essay', {
+        p_student: sid, p_chapter: currentChapter, p_index: idx + 1,
+        p_question: question || '', p_answer: answer || '', p_percent: pct
+    }).then(function () {}, function (e) { console.error('record_essay', e); });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // 1. تشغيل النجوم أولاً لضمان ظهور الخلفية دائماً حتى لو فشل الاتصال بقاعدة البيانات
     try {
@@ -105,6 +217,9 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (e) {
         console.error("Supabase Connection Error:", e);
     }
+
+    // الطالب اللي سجّل قبل كده يفضل داخل المنصة بعد إعادة التحميل
+    try { restoreStudentSession(); } catch (e) { console.error('restore', e); }
 
     if (document.getElementById('quiz-form')) document.getElementById('quiz-form').reset();
     
@@ -198,6 +313,7 @@ async function changeCh(num, btn) {
     document.querySelectorAll('.ch-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentChapter = num;
+    rememberChapter(num);
     document.getElementById('ch-title').innerText = 'الفصل ' + num;
 
     // إظهار أزرار الشرح والعملي والاختبار عند العودة للفصول العادية
@@ -250,19 +366,28 @@ async function changeCh(num, btn) {
 
     // تحديث الشرح: يدعم الآن أجزاء رئيسية وكل جزء رئيسي يمكن أن يحتوي على أجزاء فرعية ونقاط وفقرات
     const chapterSections = Array.isArray(data.study) ? data.study : [];
+    essayRecorded = {};
     if (!chapterSections.length) {
         document.getElementById('ch-content-area').innerHTML = '<p class="empty-chapter" id="empty-chapter-note">لسه ما ذاكرتهمش</p>';
     } else {
-        document.getElementById('ch-content-area').innerHTML = chapterSections.map(s => `
+        document.getElementById('ch-content-area').innerHTML = chapterSections.map((s, si) => {
+            const blocks = Array.isArray(s.content) ? s.content : [];
+            const nested = blocks.length && blocks.every(b => b && b.type === 'sub_section');
+            const body = nested
+                ? renderStudyItems(blocks, si)
+                : `<ul style="list-style: none; padding-right: 15px;">${renderStudyContent(blocks)}</ul>`;
+            return `
         <div class="accordion">
-            <div class="acc-header" onclick="toggleAcc(this, event)">${s.title} <span class="arrow">▼</span></div>
-            <div class="acc-content">
-                <ul style="list-style: none; padding-right: 15px;">
-                    ${renderStudyContent(s.content)}
-                </ul>
+            <div class="acc-header" onclick="toggleAcc(this, event)">
+                <span class="acc-title">${s.title}</span>
+                <span class="acc-actions">${nested ? '<span class="sec-count"></span>' : ''}<span class="arrow">▼</span></span>
             </div>
-        </div>
-    `).join('');
+            <div class="acc-content">
+                ${body}
+            </div>
+        </div>`;
+        }).join('');
+        loadReads(num);
     }
     // ملاحظة: تم تغيير 's.points' إلى 's.content' في هيكل الـ JSON الجديد للشرح
 
@@ -845,6 +970,7 @@ function revealEssay(i) {
         return;
     }
     const pct = matchPercent(userText, item.model || '', item.keywords);
+    try { recordEssayResult(i, item.q, userText, pct); } catch (e) { console.error('record_essay', e); }
     const normUser = normalizeArabic(userText);
     const keywords = Array.isArray(item.keywords) ? item.keywords : [];
     const chips = keywords.map(function (k) {
