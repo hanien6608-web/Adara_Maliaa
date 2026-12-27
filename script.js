@@ -392,21 +392,7 @@ async function changeCh(num, btn) {
     // ملاحظة: تم تغيير 's.points' إلى 's.content' في هيكل الـ JSON الجديد للشرح
 
     // تحديث العملي
-    const practicalArea = document.getElementById('practical-content-area');
-    if (!data.practical || data.practical.length === 0) {
-        practicalArea.innerHTML = '<p style="text-align:center; padding:30px; font-weight:800; color:var(--text); opacity:0.8;">الفصل ده مفيهوش عملي يا ملكة! 🌸</p>';
-    } else {
-        practicalArea.innerHTML = data.practical.map((p, i) => `
-            <div class="practical-item">
-                <img src="${p.img}" class="prac-img">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <b>${p.title}</b>
-                    <button class="audio-btn" onclick="playAudio('aud${num}_${i}')">🎙️</button>
-                </div>
-                <audio id="aud${num}_${i}" src="${p.audio}"></audio>
-            </div>
-        `).join('');
-    }
+    renderPractical(num, data);
 
     // تحديث الاختبار
     // الاختبار بقى بأنماط: بيتجهز من renderModeChooser
@@ -728,6 +714,78 @@ function renderChapterVideo(num) {
 function toggleChapterVideo() {
     const wrap = document.getElementById('chapter-video-wrap');
     const btn = document.getElementById('video-expand-btn');
+    if (!wrap) return;
+    const big = wrap.classList.toggle('expanded');
+    if (btn) btn.innerText = big ? '⤡ تصغير' : '⤢ تكبير';
+}
+
+// ---------- 1ج) صفحة العملي: أمثلة محلولة + خانة فيديو ----------
+function practicalVideoPath(num) {
+    return 'video/practical-' + num + '.mp4';
+}
+
+function renderPractical(num, data) {
+    const area = document.getElementById('practical-content-area');
+    if (!area) return;
+    const items = (data && Array.isArray(data.practical)) ? data.practical : [];
+    const examples = items.filter(function (p) { return p && p.kind === 'example'; });
+    const legacy = items.filter(function (p) { return p && p.kind !== 'example'; });
+
+    let html = `
+        <div class="chapter-audio chapter-video practical-video" id="practical-video-wrap" style="display:none;">
+            <div class="audio-head">
+                <span>🎬 شرح الفصل ${num} عملي</span>
+                <span class="audio-badge">شاهدي واقرأي</span>
+            </div>
+            <div class="video-box">
+                <video id="practical-video-player" controls preload="metadata" playsinline src="${practicalVideoPath(num)}"></video>
+                <button type="button" class="video-expand" onclick="togglePracticalVideo()">⤢ تكبير</button>
+            </div>
+        </div>`;
+
+    if (!examples.length && !legacy.length) {
+        html += '<p style="text-align:center; padding:30px; font-weight:800; color:var(--text); opacity:0.8;">الفصل ده مفيهوش عملي يا ملكة! 🌸</p>';
+    }
+
+    html += examples.map(function (p, i) {
+        const steps = Array.isArray(p.steps) ? p.steps : [];
+        return `
+        <div class="practical-item example-item">
+            <div class="example-head">
+                <b>${p.title || ('مثال ' + (i + 1))}</b>
+                ${p.page ? '<span class="example-page">ص ' + p.page + '</span>' : ''}
+            </div>
+            ${p.problem ? '<div class="example-problem">' + p.problem + '</div>' : ''}
+            ${steps.length ? '<ol class="example-steps">' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' : ''}
+            ${p.answer ? '<div class="example-answer">النتيجة: <b>' + p.answer + '</b></div>' : ''}
+        </div>`;
+    }).join('');
+
+    html += legacy.map(function (p, i) {
+        return `
+        <div class="practical-item">
+            ${p.img ? '<img src="' + p.img + '" class="prac-img">' : ''}
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <b>${p.title || ''}</b>
+                ${p.audio ? '<button class="audio-btn" onclick="playAudio(\'prac' + num + '_' + i + '\')">🎙️</button>' : ''}
+            </div>
+            ${p.audio ? '<audio id="prac' + num + '_' + i + '" src="' + p.audio + '"></audio>' : ''}
+        </div>`;
+    }).join('');
+
+    area.innerHTML = html;
+
+    const player = document.getElementById('practical-video-player');
+    const wrap = document.getElementById('practical-video-wrap');
+    if (player && wrap) {
+        player.addEventListener('loadedmetadata', function () { wrap.style.display = 'block'; });
+        player.addEventListener('error', function () { wrap.style.display = 'none'; });
+    }
+}
+
+function togglePracticalVideo() {
+    const wrap = document.getElementById('practical-video-wrap');
+    const btn = wrap ? wrap.querySelector('.video-expand') : null;
     if (!wrap) return;
     const big = wrap.classList.toggle('expanded');
     if (btn) btn.innerText = big ? '⤡ تصغير' : '⤢ تكبير';
