@@ -7,6 +7,9 @@ let _supabase;
 let currentQuizData = []; // متغير لتخزين أسئلة الفصل الحالي
 
 let currentChapter = null; // رقم الفصل المفتوح حالياً (null في الاختبار الشامل)
+let currentExam = null;      // أسئلة الفصل بأنماطها: tf / mcq / essay
+let currentMode = 'mcq';     // النمط المفتوح حالياً
+let isFinalExam = false;     // هل إحنا في الاختبار الشامل؟
 
 // هوية الطالب: تُسجَّل مرة عند الدخول وتُحفظ في المتصفح
 function getStudentId() {
@@ -195,7 +198,7 @@ async function changeCh(num, btn) {
     document.querySelectorAll('.ch-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentChapter = num;
-    document.getElementById('ch-title').innerText = "محتوى الفصل " + num;
+    document.getElementById('ch-title').innerText = 'الفصل ' + num;
 
     // إظهار أزرار الشرح والعملي والاختبار عند العودة للفصول العادية
     document.querySelector('.main-tabs').style.display = 'grid';
@@ -229,13 +232,28 @@ async function changeCh(num, btn) {
         return;
     }
 
+    // عنوان الفصل بييجي من عمود title في قاعدة البيانات
+    document.getElementById('ch-title').innerText = chapterHeading(data, num);
+
     document.getElementById('footer-text').innerText = data.footer;
 
     // تسجيل أن الطالب فتح هذا الفصل
     recordProgress(num);
 
+    // الشرح الصوتي أعلى الفصل + أنماط الأسئلة
+    isFinalExam = false;
+    currentExam = data.exam || null;
+    currentQuizData = data.quiz || []; // أسئلة quiz القديمة احتياطي لنمط الاختيار من متعدد
+    renderChapterAudio(num);
+    resetQuizArea();
+    renderModeChooser();
+
     // تحديث الشرح: يدعم الآن أجزاء رئيسية وكل جزء رئيسي يمكن أن يحتوي على أجزاء فرعية ونقاط وفقرات
-    document.getElementById('ch-content-area').innerHTML = (data.study || []).map(s => `
+    const chapterSections = Array.isArray(data.study) ? data.study : [];
+    if (!chapterSections.length) {
+        document.getElementById('ch-content-area').innerHTML = '<p class="empty-chapter" id="empty-chapter-note">لسه ما ذاكرتهمش</p>';
+    } else {
+        document.getElementById('ch-content-area').innerHTML = chapterSections.map(s => `
         <div class="accordion">
             <div class="acc-header" onclick="toggleAcc(this, event)">${s.title} <span class="arrow">▼</span></div>
             <div class="acc-content">
@@ -245,6 +263,7 @@ async function changeCh(num, btn) {
             </div>
         </div>
     `).join('');
+    }
     // ملاحظة: تم تغيير 's.points' إلى 's.content' في هيكل الـ JSON الجديد للشرح
 
     // تحديث العملي
@@ -265,7 +284,7 @@ async function changeCh(num, btn) {
     }
 
     // تحديث الاختبار
-    renderQuiz(data.quiz || []); // تمرير بيانات الاختبار إلى دالة العرض
+    // الاختبار بقى بأنماط: بيتجهز من renderModeChooser
 }
 
 async function showFinalTest(btn) {
@@ -294,7 +313,16 @@ async function showFinalTest(btn) {
     document.querySelector('.main-tabs').style.display = 'none';
 
     // Populate quiz questions
-    renderQuiz(data.quiz);
+    isFinalExam = true;
+    currentExam = null;
+    currentMode = 'mcq';
+    document.getElementById('quiz-mode-chooser').style.display = 'none';
+    document.getElementById('quiz-runner').style.display = 'block';
+    document.getElementById('quiz-mode-title').innerText = 'الاختبار الشامل 💢';
+    document.getElementById('quiz-check-btn').style.display = 'block';
+    var finalBack = document.querySelector('.back-btn');
+    if (finalBack) finalBack.style.display = 'none';
+    renderQuiz(data.quiz || []);
 }
 
 function renderQuiz(quizData) {
@@ -532,4 +560,308 @@ function createCelebration(type) {
         currentCelebrationInterval = null; // مسح المرجع
         currentCelebrationTimeout = null; // مسح المرجع
     }, 30000); // يستمر التوليد لمدة 30 ثانية
+}
+
+/* ============================================================
+   إضافات المنصة: الشرح الصوتي أعلى الفصل + أنماط الاختبار
+   (صح وغلط / اختيار من متعدد / مقالي)
+   ============================================================ */
+
+// ---------- 0) عنوان الفصل ----------
+function chapterHeading(data, num) {
+    const t = data && data.title ? String(data.title).trim() : '';
+    return t || ('الفصل ' + num);
+}
+
+// ---------- 1) مشغل الشرح الصوتي أعلى الفصل ----------
+function chapterAudioPath(num) {
+    return 'audio/chapter-' + num + '.mp3';
+}
+
+function renderChapterAudio(num) {
+    const box = document.getElementById('chapter-audio');
+    if (!box) return;
+    box.innerHTML = `
+        <div class="chapter-audio">
+            <div class="audio-head">
+                <span>🎧 شرح الفصل ${num} صوتي</span>
+                <span class="audio-badge">اسمعي واقرأي</span>
+            </div>
+            <audio id="chapter-audio-player" controls preload="metadata" src="${chapterAudioPath(num)}"></audio>
+            <div class="audio-missing" id="chapter-audio-note" style="display:none;">التسجيل الصوتي للفصل ده لسه ما اترفعش — هيتضاف قريب إن شاء الله.</div>
+        </div>`;
+    const player = document.getElementById('chapter-audio-player');
+    if (player) {
+        // لو الصوت موجود، مش بنعرض سطر «لسه ما ذاكرتهمش»
+        player.addEventListener('loadedmetadata', function () {
+            const empty = document.getElementById('empty-chapter-note');
+            if (empty) empty.style.display = 'none';
+        });
+        player.addEventListener('error', function () {
+            player.style.display = 'none';
+            const note = document.getElementById('chapter-audio-note');
+            if (note) note.style.display = 'block';
+        });
+    }
+}
+
+// ---------- 2) تجهيز الأنماط الثلاثة ----------
+function examBuckets() {
+    const exam = currentExam || {};
+    const tf = Array.isArray(exam.tf) ? exam.tf : [];
+    const essay = Array.isArray(exam.essay) ? exam.essay : [];
+    const mcq = (Array.isArray(exam.mcq) && exam.mcq.length) ? exam.mcq : (currentQuizData || []);
+    return { tf: tf, mcq: mcq, essay: essay };
+}
+
+function modeTitle(mode) {
+    if (mode === 'tf') return 'صح وغلط ✅';
+    if (mode === 'essay') return 'سؤال مقالي ✍️';
+    return 'اختيار من متعدد 🔤';
+}
+
+function hideQuizExtras() {
+    ['top-score', 'gift-box', 'bottom-score'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+}
+
+function resetQuizArea() {
+    const chooser = document.getElementById('quiz-mode-chooser');
+    const runner = document.getElementById('quiz-runner');
+    if (chooser) chooser.style.display = 'grid';
+    if (runner) runner.style.display = 'none';
+    hideQuizExtras();
+}
+
+function renderModeChooser() {
+    const chooser = document.getElementById('quiz-mode-chooser');
+    if (!chooser) return;
+    const b = examBuckets();
+    chooser.innerHTML = `
+        <button type="button" class="mode-card" onclick="startMode('tf')">
+            <span class="mode-emoji">✅</span>
+            <span class="mode-text">
+                <span class="mode-name">صح وغلط</span>
+                <span class="mode-sub">${b.tf.length ? 'عبارات قولي عليها صح ولا غلط' : 'لسه مفيش عبارات في الفصل ده'}</span>
+            </span>
+            <span class="mode-count">${b.tf.length}</span>
+        </button>
+        <button type="button" class="mode-card" onclick="startMode('mcq')">
+            <span class="mode-emoji">🔤</span>
+            <span class="mode-text">
+                <span class="mode-name">اختيار من متعدد</span>
+                <span class="mode-sub">${b.mcq.length ? 'اختاري الإجابة الصحيحة من الاختيارات' : 'لسه مفيش أسئلة في الفصل ده'}</span>
+            </span>
+            <span class="mode-count">${b.mcq.length}</span>
+        </button>
+        <button type="button" class="mode-card" onclick="startMode('essay')">
+            <span class="mode-emoji">✍️</span>
+            <span class="mode-text">
+                <span class="mode-name">مقالي</span>
+                <span class="mode-sub">اكتبي إجابتك، وبعدها شوفي نسبة التطابق والإجابة النموذجية</span>
+            </span>
+            <span class="mode-count">${b.essay.length}</span>
+        </button>`;
+    chooser.style.display = 'grid';
+}
+
+function startMode(mode) {
+    const b = examBuckets();
+    const list = b[mode] || [];
+    currentMode = mode;
+    const chooser = document.getElementById('quiz-mode-chooser');
+    if (chooser) chooser.style.display = 'none';
+    const runner = document.getElementById('quiz-runner');
+    if (runner) runner.style.display = 'block';
+    document.getElementById('quiz-mode-title').innerText = modeTitle(mode);
+    var backBtn = document.querySelector('.back-btn');
+    if (backBtn) backBtn.style.display = 'inline-block';
+    hideQuizExtras();
+    document.querySelectorAll('.celebration').forEach(function (el) { el.remove(); });
+    const checkBtn = document.getElementById('quiz-check-btn');
+    if (mode === 'essay') {
+        if (checkBtn) checkBtn.style.display = 'none';
+        renderEssayQuestions(list);
+    } else {
+        if (checkBtn) checkBtn.style.display = 'block';
+        renderTfOrMcq(mode, list);
+    }
+    const sec = document.getElementById('quiz-sec');
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function backToModes() {
+    const runner = document.getElementById('quiz-runner');
+    if (runner) runner.style.display = 'none';
+    hideQuizExtras();
+    document.querySelectorAll('.celebration').forEach(function (el) { el.remove(); });
+    if (currentCelebrationInterval) { clearInterval(currentCelebrationInterval); currentCelebrationInterval = null; }
+    if (currentCelebrationTimeout) { clearTimeout(currentCelebrationTimeout); currentCelebrationTimeout = null; }
+    if (isFinalExam) {
+        isFinalExam = false;
+        return;
+    }
+    renderModeChooser();
+}
+
+function renderTfOrMcq(mode, list) {
+    const area = document.getElementById('quiz-questions-area');
+    if (!list.length) {
+        if (area) area.innerHTML = '<p style="text-align:center; padding:20px; font-weight:800;">لسه مفيش أسئلة بالنمط ده في الفصل. 🌸</p>';
+        const cb = document.getElementById('quiz-check-btn');
+        if (cb) cb.style.display = 'none';
+        return;
+    }
+    const normalized = list.map(function (item) {
+        if (mode === 'tf') {
+            return {
+                q: item.q,
+                options: ['صح ✅', 'غلط ❌'],
+                correctIndex: item.a ? 0 : 1,
+                explanation: item.explanation || '',
+                correctFeedback: item.correctFeedback,
+                wrongFeedback: item.wrongFeedback
+            };
+        }
+        return item;
+    });
+    renderQuiz(normalized);
+}
+
+// ---------- 3) النمط المقالي: نسبة التطابق + الإجابة النموذجية ----------
+const AR_STOPWORDS = new Set([
+    'من', 'في', 'على', 'الى', 'عن', 'ان', 'التي', 'الذي', 'هذا', 'هذه', 'هو', 'هي', 'مع',
+    'او', 'ثم', 'قد', 'لا', 'ما', 'كل', 'بعض', 'كما', 'بين', 'بعد', 'قبل', 'عند', 'حتى',
+    'لكن', 'اذا', 'لان', 'حيث', 'نحو', 'خلال', 'دون', 'غير', 'سوف', 'كان', 'كانت',
+    'يكون', 'تكون', 'هناك', 'اي', 'ايضا', 'كذلك', 'فان', 'عليه', 'عليها', 'منه', 'منها',
+    'له', 'لها', 'به', 'بها', 'بل', 'اما', 'عندما', 'بشكل', 'جدا', 'ثانيا', 'اولا',
+    'ثالثا', 'مثل', 'وهو', 'وهي', 'ومن', 'وفي', 'وعلى', 'وهذا', 'وهذه', 'ذلك', 'تلك',
+    'جميع', 'اكثر', 'اقل', 'يمكن', 'يجب', 'علشان', 'عشان', 'كمان', 'بس', 'ده', 'دي', 'دا'
+]);
+
+function normalizeArabic(text) {
+    return String(text || '')
+        .replace(/[\u064B-\u0652\u0670\u0640]/g, '')   // تشكيل وتطويل
+        .replace(/[إأآا]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+}
+
+function stemArabic(word) {
+    if (word.length <= 4) return word;
+    return word
+        .replace(/^(وال|بال|كال|فال|لل|ال)/, '')
+        .replace(/(ات|ون|ين|ها|هم|هما|يه|ية)$/, '');
+}
+
+function arabicTokens(text) {
+    return normalizeArabic(text)
+        .split(' ')
+        .filter(function (w) { return w && w.length > 2 && !AR_STOPWORDS.has(w); })
+        .map(stemArabic);
+}
+
+function tokenVariants(word) {
+    const out = [word];
+    if (word.length >= 5 && 'بيتنمس'.indexOf(word[0]) !== -1) out.push(word.slice(1));
+    if (word.length >= 5 && 'ومف'.indexOf(word[0]) !== -1) out.push(word.slice(1));
+    return out;
+}
+
+function tokensSimilar(a, b) {
+    if (a === b) return true;
+    return a.length >= 4 && b.length >= 4 && a.slice(0, 4) === b.slice(0, 4);
+}
+
+function matchPercent(answerText, modelText, keywords) {
+    const answerTokens = arabicTokens(answerText);
+    const modelTokens = arabicTokens(modelText);
+    if (!answerTokens.length || !modelTokens.length) return 0;
+    const aSet = new Set(answerTokens);
+    const mSet = new Set(modelTokens);
+    const shared = new Set();
+    mSet.forEach(function (m) {
+        const mv = tokenVariants(m);
+        for (const a of aSet) {
+            const av = tokenVariants(a);
+            let hit = false;
+            for (const x of av) {
+                for (const y of mv) {
+                    if (tokensSimilar(x, y)) { hit = true; break; }
+                }
+                if (hit) break;
+            }
+            if (hit) { shared.add(m); break; }
+        }
+    });
+    const recall = shared.size / mSet.size;
+    const unionSize = new Set(answerTokens.concat(modelTokens)).size;
+    const jaccard = shared.size / unionSize;
+    let score = 0.8 * Math.pow(recall, 0.8) + 0.2 * jaccard;
+    if (Array.isArray(keywords) && keywords.length) {
+        const na = normalizeArabic(answerText);
+        const hits = keywords.filter(function (k) { return na.indexOf(normalizeArabic(k)) !== -1; }).length;
+        score = 0.65 * score + 0.35 * (hits / keywords.length);
+    }
+    return Math.max(0, Math.min(100, Math.round(100 * score)));
+}
+
+function renderEssayQuestions(list) {
+    const area = document.getElementById('quiz-questions-area');
+    if (!area) return;
+    if (!list.length) {
+        area.innerHTML = '<p style="text-align:center; padding:20px; font-weight:800;">لسه مفيش أسئلة مقالية في الفصل. 🌸</p>';
+        return;
+    }
+    currentQuizData = list;
+    area.innerHTML = list.map(function (item, i) {
+        return `
+        <div class="quiz-card essay-card">
+            <p class="essay-q"><b>${i + 1}. ${item.q}</b></p>
+            <textarea class="essay-input" id="essay${i}" placeholder="اكتبي إجابتك هنا بالتفصيل…"></textarea>
+            <button type="button" class="essay-btn" onclick="revealEssay(${i})">قارني إجابتي بالإجابة النموذجية</button>
+            <div class="essay-result" id="eres${i}"></div>
+        </div>`;
+    }).join('');
+}
+
+function revealEssay(i) {
+    const item = currentQuizData[i] || {};
+    const box = document.getElementById('eres' + i);
+    const input = document.getElementById('essay' + i);
+    if (!box) return;
+    const userText = input ? input.value : '';
+    if (!userText.trim()) {
+        box.style.display = 'block';
+        box.innerHTML = '<div class="essay-warn">اكتبي إجابتك الأول عشان نقدر نقارنها. ✍️</div>';
+        return;
+    }
+    const pct = matchPercent(userText, item.model || '', item.keywords);
+    const normUser = normalizeArabic(userText);
+    const keywords = Array.isArray(item.keywords) ? item.keywords : [];
+    const chips = keywords.map(function (k) {
+        const ok = normUser.indexOf(normalizeArabic(k)) !== -1;
+        return '<span class="kw ' + (ok ? 'ok' : 'miss') + '">' + (ok ? '✓ ' : '• ') + k + '</span>';
+    }).join('');
+    box.innerHTML = `
+        <div class="match-row">
+            <div class="match-num">${pct}%</div>
+            <div class="match-body">
+                <div class="match-label">نسبة التطابق مع الإجابة النموذجية</div>
+                <div class="match-bar"><div class="match-fill" style="width:${pct}%"></div></div>
+            </div>
+        </div>
+        ${chips ? '<div class="kw-wrap">' + chips + '</div>' : ''}
+        <div class="model-box"><h4>الإجابة النموذجية</h4><div class="model-text">${item.model || '—'}</div></div>
+        <div class="match-note">النسبة تقديرية على أساس الكلمات والمعاني الأساسية — قارني إجابتك بالنموذج وقدّري بنفسك.</div>`;
+    box.style.display = 'block';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }

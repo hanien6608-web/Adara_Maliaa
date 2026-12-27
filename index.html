@@ -82,6 +82,7 @@
         <!-- كونتينر الشرح واخد اي دي عشان الجافا وكلاس عشان الاستايل والتنسيق ومسافه من حواف الشاشه -->
         <h3 id="ch-title" style="text-align: center;"></h3>
         <!-- دا اي دي بحجم خط معين عشان يغير النص تلقائي مع تغيير الفصول وستايل يخليه ف نص الشاشه بالظبط  -->
+        <div id="chapter-audio"></div>
         <div id="ch-content-area"></div>
         <!-- كونتينر محتوى الشرح اللي بيتملي ف الجافا  -->
     </div>
@@ -94,11 +95,22 @@
     <div id="quiz-sec" class="content-sec" style="display:none; padding: 15px;">
         <div id="top-score" class="score-display"></div>
         <div id="gift-box" onclick="openGift()">🎁</div>
-        <form id="quiz-form"> 
-            <div id="quiz-questions-area"></div>
-        </form>
-        <button onclick="checkAnswers()" class="check-btn">تصحيح الاختبار ✅</button>
-        <div id="bottom-score" class="score-display" style="margin-bottom: 50px;"></div>
+
+        <!-- اختيار نمط الاختبار: صح وغلط / اختيار من متعدد / مقالي -->
+        <div id="quiz-mode-chooser"></div>
+
+        <!-- النمط المفتوح -->
+        <div id="quiz-runner" style="display:none;">
+            <div class="quiz-runner-head">
+                <button type="button" class="back-btn" onclick="backToModes()">↩︎ كل الاختبارات</button>
+                <span id="quiz-mode-title" class="quiz-mode-title"></span>
+            </div>
+            <form id="quiz-form">
+                <div id="quiz-questions-area"></div>
+            </form>
+            <button type="button" onclick="checkAnswers()" id="quiz-check-btn" class="check-btn">تصحيح الاختبار ✅</button>
+            <div id="bottom-score" class="score-display" style="margin-bottom: 50px;"></div>
+        </div>
     </div>
 
     <div class="footer">
