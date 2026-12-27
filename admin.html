@@ -92,6 +92,8 @@
         <div class="stat"><b id="stat-quizzes">0</b><span>اختبار مسلَّم</span></div>
         <div class="stat"><b id="stat-avg">—</b><span>متوسط الدرجات</span></div>
         <div class="stat"><b id="stat-chapters">0</b><span>فصل مفتوح</span></div>
+        <div class="stat"><b id="stat-essays">0</b><span>محاولة مقالي</span></div>
+        <div class="stat"><b id="stat-reads">0</b><span>جزء اتقرأ</span></div>
     </div>
 
     <h2 class="section">الطلاب</h2>
@@ -129,6 +131,41 @@
             </tbody>
         </table>
     </div>
+
+    <h2 class="section">محاولات الأسئلة المقالية</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:24%">الاسم</th>
+                    <th style="width:14%">الفصل</th>
+                    <th style="width:36%">السؤال</th>
+                    <th style="width:12%">التطابق</th>
+                    <th style="width:14%" class="col-last">التاريخ</th>
+                </tr>
+            </thead>
+            <tbody id="essays-body">
+                <tr><td colspan="5" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="section">القراءة · الأجزاء اللي اتقرأت</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:30%">الاسم</th>
+                    <th style="width:16%">الفصل</th>
+                    <th style="width:22%">أجزاء اتقرأت</th>
+                    <th style="width:32%" class="col-last">آخر تحديث</th>
+                </tr>
+            </thead>
+            <tbody id="reads-body">
+                <tr><td colspan="4" class="empty">جارٍ التحميل…</td></tr>
+            </tbody>
+        </table>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -138,7 +175,7 @@ const supabaseKey = 'sb_publishable_gJMK-5MzUUHEsO4EQ2327w_TM5UZRhh';
 const sb = supabase.createClient(supabaseUrl, supabaseKey);
 
 const $ = (id) => document.getElementById(id);
-let allStudents = [], allProgress = [], allResults = [];
+let allStudents = [], allProgress = [], allResults = [], allEssays = [], allReads = [];
 
 function fmtDate(iso) {
     if (!iso) return '—';
@@ -149,16 +186,22 @@ function fmtDate(iso) {
 function chapterLabel(n) { return n === null || n === undefined ? 'الاختبار الشامل' : 'اختبار الفصل ' + n; }
 
 async function loadData() {
-    const [students, progress, results] = await Promise.all([
+    const [students, progress, results, essays, reads] = await Promise.all([
         sb.from('students').select('id, full_name, phone, last_seen').order('last_seen', { ascending: false }),
         sb.from('progress').select('student_id, chapter_number, last_opened_at'),
-        sb.from('quiz_results').select('student_id, chapter_number, score, total, created_at').order('created_at', { ascending: false })
+        sb.from('quiz_results').select('student_id, chapter_number, score, total, created_at').order('created_at', { ascending: false }),
+        sb.from('essay_attempts').select('student_id, chapter_number, question, match_percent, created_at').order('created_at', { ascending: false }).limit(300),
+        sb.from('read_ticks').select('student_id, chapter_number, item_key, created_at').order('created_at', { ascending: false }).limit(3000)
     ]);
     const err = students.error || progress.error || results.error;
     if (err) { console.error(err); $('students-body').innerHTML = '<tr><td colspan="5" class="empty">تعذّر تحميل البيانات: ' + (err.message || '') + '</td></tr>'; return; }
+    if (essays.error) console.error('essay_attempts', essays.error);
+    if (reads.error) console.error('read_ticks', reads.error);
     allStudents = students.data || [];
     allProgress = progress.data || [];
     allResults = results.data || [];
+    allEssays = essays.data || [];
+    allReads = reads.data || [];
     render();
 }
 
@@ -200,6 +243,34 @@ function render() {
         '<td><b>' + r.score + '</b> من ' + r.total + '</td>' +
         '<td class="muted">' + fmtDate(r.created_at) + '</td>' +
     '</tr>').join('') : '<tr><td colspan="4" class="empty">لا توجد نتائج بعد</td></tr>';
+
+    // محاولات المقالي
+    $('stat-essays').textContent = allEssays.length;
+    $('essays-body').innerHTML = allEssays.length ? allEssays.map(e => '<tr>' +
+        '<td>' + (names[e.student_id] || '—') + '</td>' +
+        '<td>' + (e.chapter_number ? ('فصل ' + e.chapter_number) : '—') + '</td>' +
+        '<td>' + String(e.question || '—').slice(0, 120) + '</td>' +
+        '<td><b>' + (e.match_percent === null || e.match_percent === undefined ? '—' : e.match_percent + '%') + '</b></td>' +
+        '<td class="muted col-last">' + fmtDate(e.created_at) + '</td>' +
+    '</tr>').join('') : '<tr><td colspan="5" class="empty">لسه مفيش محاولات مقالية</td></tr>';
+
+    // الأجزاء اللي اتقرأت: مجموع لكل طالب في كل فصل
+    $('stat-reads').textContent = allReads.length;
+    const readAgg = {};
+    allReads.forEach(r => {
+        const k = r.student_id + '|' + r.chapter_number;
+        if (!readAgg[k]) readAgg[k] = { student_id: r.student_id, chapter_number: r.chapter_number, count: 0, last: r.created_at };
+        readAgg[k].count += 1;
+        if (!readAgg[k].last || r.created_at > readAgg[k].last) readAgg[k].last = r.created_at;
+    });
+    const readRows = Object.keys(readAgg).map(k => readAgg[k])
+        .sort((a, b) => (a.last < b.last ? 1 : -1));
+    $('reads-body').innerHTML = readRows.length ? readRows.map(r => '<tr>' +
+        '<td>' + (names[r.student_id] || '—') + '</td>' +
+        '<td>' + (r.chapter_number ? ('فصل ' + r.chapter_number) : '—') + '</td>' +
+        '<td><span class="tag">' + r.count + ' جزء</span></td>' +
+        '<td class="muted col-last">' + fmtDate(r.last) + '</td>' +
+    '</tr>').join('') : '<tr><td colspan="4" class="empty">لسه محدش علّم حاجة كمقروءة</td></tr>';
 }
 
 function showBoard(user) {

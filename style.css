@@ -448,3 +448,35 @@ input[type="text"]:focus, input[type="tel"]:focus { border-color: var(--primary)
     border-radius: 22px;
     margin-top: 6px;
 }
+
+/* ============================================================
+   إضافات: شريط الفصول ثابت أعلى الصفحة + تعليم الأجزاء كمقروءة
+   ============================================================ */
+
+/* overflow-x: clip بدل hidden عشان position: sticky يشتغل */
+html, body { overflow-x: clip; }
+
+/* شريط الفصول يفضل ثابت فوق وهو بتقرأ */
+.nav-scroll { position: sticky; top: 0; z-index: 60; }
+
+/* السهم بيلف لما الجزء يفتح (الأكورديون المتداخل بقى جواه أزرار) */
+.accordion.open > .acc-header .arrow { transform: rotate(180deg); }
+
+.acc-header .acc-title { flex: 1 1 auto; padding-left: 8px; }
+.acc-header .acc-actions { display: inline-flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.sec-count { font-size: 0.72em; font-weight: 800; color: var(--secondary); letter-spacing: 0.5px; }
+
+/* زر التعليم (تم القراءة) */
+.read-tick {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 2px solid var(--secondary); background: var(--card);
+    color: var(--secondary); font-weight: 900; font-size: 15px; line-height: 1;
+    padding: 0; cursor: pointer; transition: 0.2s; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.read-tick:hover { transform: scale(1.08); }
+.read-tick.on { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+
+/* مشغل شرح الفيديو أسفل الصوت */
+.chapter-video { margin: 14px 0 4px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px; }
+.chapter-video video { width: 100%; max-width: 420px; max-height: 70vh; margin: 0 auto; border-radius: 14px; background: #000; display: block; }
