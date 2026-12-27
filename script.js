@@ -672,7 +672,7 @@ function createCelebration(type) {
     };
 
     // إطلاق دفعة أولى ضخمة جداً (100 أيقونة فوراً) لتحقيق الكثافة الابتدائية على مدار ثانية
-    for(let i = 0; i < 100; i++) setTimeout(spawnIcon, Math.random() * 1000); 
+    for(let i = 0; i < 36; i++) setTimeout(spawnIcon, Math.random() * 700); 
 
     // استمرار النزول بكثافة عالية (إطلاق 6 أيقونات دفعة واحدة كل 150 ملي ثانية)
     currentCelebrationInterval = setInterval(() => {
@@ -684,7 +684,7 @@ function createCelebration(type) {
         clearInterval(currentCelebrationInterval);
         currentCelebrationInterval = null; // مسح المرجع
         currentCelebrationTimeout = null; // مسح المرجع
-    }, 30000); // يستمر التوليد لمدة 30 ثانية
+    }, 4000); // دفعة قصيرة (4 ثوانٍ) بدل 30 ثانية
 }
 
 /* ============================================================
