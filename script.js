@@ -67,13 +67,78 @@ const iconsSVG = {
     zeroText: `<svg width="3.2em" height="1.2em" viewBox="0 0 140 50"><circle cx="25" cy="25" r="20" fill="#D32F2F"/><path d="M18 18l14 14M32 18l-14 14" stroke="white" stroke-width="4" stroke-linecap="round"/><text x="85" y="36" text-anchor="middle" font-family="Cairo" font-weight="900" font-size="30" fill="#D32F2F">صفر</text></svg>`
 };
 
+// ---------- صوت النقاط: زر سماعة صغير جنب كل نقطة ----------
+let pointAudio = null;          // الصوت الشغال حالياً
+let pointAudioId = null;        // معرّف النقطة اللي بتتقرأ
+let pointAudioIndex = {};       // { 1: Set(ids) } الملفات المتوفرة لكل فصل
+let pointAudioLoading = {};
+let audioChapter = 1;
+
+function pointPad(n) { return (n < 10 ? '0' : '') + n; }
+function pointId(si, bi, pi) {
+    return 'ch' + audioChapter + '-s' + pointPad(si + 1) + '-b' + pointPad(bi + 1) + '-p' + pointPad(pi + 1);
+}
+
+function pointSpkBtn(id) {
+    return '<button type="button" class="point-spk" data-audio="' + id + '" data-ch="' + audioChapter + '"' +
+        ' data-src="audio/ch' + audioChapter + '/' + id + '.mp3" style="display:none"' +
+        ' onclick="togglePointAudio(event, this)" title="اسمعي النقطة دي" aria-label="اسمعي النقطة دي">' +
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M3 9.5v5h4l5 4.2V5.3L7 9.5H3z"/>' +
+        '<path d="M15.6 8.2a5.3 5.3 0 0 1 0 7.6v-1.7a3.6 3.6 0 0 0 0-4.2V8.2z"/>' +
+        '<path d="M18.2 5.2a9 9 0 0 1 0 13.6v-1.7a7.3 7.3 0 0 0 0-10.2V5.2z"/>' +
+        '</svg></button>';
+}
+
+function loadPointAudioIndex(num) {
+    if (pointAudioIndex[num] || pointAudioLoading[num]) return;
+    pointAudioLoading[num] = true;
+    fetch('audio/ch' + num + '/index.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (list) {
+            pointAudioLoading[num] = false;
+            if (!Array.isArray(list) || !list.length) return;
+            pointAudioIndex[num] = new Set(list.map(String));
+            applyPointAudioUI(num);
+        })
+        .catch(function () { pointAudioLoading[num] = false; });
+}
+
+function applyPointAudioUI(num) {
+    const set = pointAudioIndex[num];
+    if (!set) return;
+    document.querySelectorAll('.point-spk[data-ch="' + num + '"]').forEach(function (b) {
+        if (set.has(b.getAttribute('data-audio'))) b.style.display = 'inline-flex';
+    });
+}
+
+function stopPointAudio() {
+    if (pointAudio) { try { pointAudio.pause(); pointAudio.currentTime = 0; } catch (e) {} }
+    pointAudio = null; pointAudioId = null;
+    document.querySelectorAll('.point-spk.playing').forEach(function (b) { b.classList.remove('playing'); });
+}
+
+function togglePointAudio(ev, btn) {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const id = btn.getAttribute('data-audio');
+    if (pointAudio && pointAudioId === id && !pointAudio.paused) { stopPointAudio(); return; }
+    stopPointAudio();
+    pointAudio = new Audio(btn.getAttribute('data-src'));
+    pointAudioId = id;
+    btn.classList.add('playing');
+    pointAudio.onended = function () { btn.classList.remove('playing'); pointAudioId = null; };
+    pointAudio.play().catch(function () { btn.classList.remove('playing'); pointAudioId = null; });
+}
+
 // دالة معالجة محتوى الشرح (تدعم الأجزاء المتداخلة والنقاط والفقرات)
-function renderStudyContent(blocks, level = 0) {
+function renderStudyContent(blocks, level = 0, ctx = null) {
     if (!blocks || blocks.length === 0) return '';
-    const bullet = level === 0 ? '🌸 ' : '🌼 '; 
-    return blocks.map(block => {
+    ctx = ctx || { si: 0 };
+    const bullet = level === 0 ? '🌸 ' : '🌼 ';
+    return blocks.map((block, bi) => {
         if (block.type === 'point') {
-            return `<li style="margin-bottom: 8px;">${bullet}${block.text}</li>`;
+            const id = block.id || pointId(ctx.si, bi, 0);
+            return `<li class="pt-row" style="margin-bottom: 8px;">${bullet}<span class="pt-text">${block.text}</span>${pointSpkBtn(id)}</li>`;
         } else if (block.type === 'paragraph') {
             return `<p style="margin-bottom: 10px; line-height: 1.6;">${block.text}</p>`;
         } else if (block.type === 'sub_section') {
@@ -82,7 +147,9 @@ function renderStudyContent(blocks, level = 0) {
                     <div class="acc-header" onclick="toggleAcc(this, event)">${block.title} <span class="arrow">▼</span></div>
                     <div class="acc-content">
                         <ul style="list-style: none; padding-right: 15px;">
-                            ${renderStudyContent(block.points.map(p => ({type: 'point', text: p})), level + 1)}
+                            ${renderStudyContent((block.points || []).map(function (p, pi) {
+                                return { type: 'point', text: p, id: pointId(ctx.si, bi, pi) };
+                            }), level + 1, ctx)}
                         </ul>
                     </div>
                 </div>`;
@@ -136,7 +203,7 @@ function renderStudyItems(items, si) {
             </div>
             <div class="acc-content">
                 <ul style="list-style: none; padding-right: 15px;">
-                    ${renderStudyContent((it.points || []).map(function (p) { return { type: 'point', text: p }; }), 1)}
+                    ${renderStudyContent((it.points || []).map(function (p, pi) { return { type: 'point', text: p, id: pointId(si, ii, pi) }; }), 1, { si: si })}
                 </ul>
             </div>
         </div>`;
@@ -367,6 +434,8 @@ async function changeCh(num, btn) {
     // تحديث الشرح: يدعم الآن أجزاء رئيسية وكل جزء رئيسي يمكن أن يحتوي على أجزاء فرعية ونقاط وفقرات
     const chapterSections = Array.isArray(data.study) ? data.study : [];
     essayRecorded = {};
+    stopPointAudio();
+    audioChapter = num;
     if (!chapterSections.length) {
         document.getElementById('ch-content-area').innerHTML = '<p class="empty-chapter" id="empty-chapter-note">لسه ما ذاكرتهمش</p>';
     } else {
@@ -375,7 +444,7 @@ async function changeCh(num, btn) {
             const nested = blocks.length && blocks.every(b => b && b.type === 'sub_section');
             const body = nested
                 ? renderStudyItems(blocks, si)
-                : `<ul style="list-style: none; padding-right: 15px;">${renderStudyContent(blocks)}</ul>`;
+                : `<ul style="list-style: none; padding-right: 15px;">${renderStudyContent(blocks, 0, { si: si })}</ul>`;
             return `
         <div class="accordion">
             <div class="acc-header" onclick="toggleAcc(this, event)">
@@ -388,6 +457,7 @@ async function changeCh(num, btn) {
         </div>`;
         }).join('');
         loadReads(num);
+        loadPointAudioIndex(num);
     }
     // ملاحظة: تم تغيير 's.points' إلى 's.content' في هيكل الـ JSON الجديد للشرح
 

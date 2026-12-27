@@ -477,6 +477,25 @@ html, body { overflow-x: clip; }
 .read-tick:hover { transform: scale(1.08); }
 .read-tick.on { background: var(--secondary); border-color: var(--secondary); color: #fff; }
 
+/* زر السماعة الصغير جنب كل نقطة في الشرح */
+.pt-row { display: block; }
+.pt-text { display: inline; }
+.point-spk {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; padding: 0; margin-inline-start: 6px;
+    vertical-align: middle; line-height: 1;
+    border-radius: 50%;
+    border: 1.5px solid var(--secondary);
+    background: var(--card);
+    color: var(--secondary);
+    cursor: pointer; transition: transform 0.2s, background 0.2s, color 0.2s;
+    flex: 0 0 auto;
+    -webkit-tap-highlight-color: transparent;
+}
+.point-spk svg { width: 11px; height: 11px; display: block; }
+.point-spk:hover { transform: scale(1.08); }
+.point-spk.playing { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+
 /* بطاقة شرح الفيديو: نفس شكل بطاقة الصوت، صغيرة افتراضياً وتتكبّر بالضغط */
 .chapter-video { padding-bottom: 14px; }
 .chapter-video .video-box { position: relative; display: flex; justify-content: center; margin-top: 10px; }
