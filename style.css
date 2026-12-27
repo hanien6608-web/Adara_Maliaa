@@ -501,3 +501,12 @@ html, body { overflow-x: clip; }
 /* الاحتفال يبقى كما هو، لكنه يمرّ خلف الكروت والنصوص فلا يغطي أي سؤال */
 .celebration { z-index: 1; }
 .content-sec, .quiz-card, .accordion, .chapter-audio, .main-tabs, .footer { position: relative; z-index: 2; }
+
+/* مساحة أسفل الصفحة حتى لا يغطي شريط «خطوة بخطوة» الثابت أو زر واتساب أي محتوى على الموبايل */
+html { scroll-padding-bottom: 220px; }
+@media (max-width: 640px) {
+    body { padding-bottom: 210px; }
+    .content-sec { padding-bottom: 30px; }
+    .chapter-audio, .chapter-video { margin-bottom: 18px; }
+    #quiz-questions-area { padding-bottom: 20px; }
+}
