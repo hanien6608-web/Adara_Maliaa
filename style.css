@@ -476,3 +476,7 @@ html, body { overflow-x: clip; }
 }
 .read-tick:hover { transform: scale(1.08); }
 .read-tick.on { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+
+/* مشغل شرح الفيديو أسفل الصوت */
+.chapter-video { margin: 14px 0 4px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px; }
+.chapter-video video { width: 100%; max-height: 70vh; border-radius: 14px; background: #000; display: block; }
